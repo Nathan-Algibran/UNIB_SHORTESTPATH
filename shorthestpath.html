@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Shortest Path — Universitas Bengkulu</title>
+  <meta name="description" content="Pencari jalur terpendek kampus UNIB — Dijkstra + OSRM real-road routing, multi-waypoint, animasi algoritma." />
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ══════════════════════ HEADER ══════════════════════ -->
+  <div id="header">
+    <div class="header-logo">
+      <div class="header-icon"><i data-lucide="map" class="lucide-icon"></i></div>
+      <div>
+        <h1>Shortest Path — UNIB</h1>
+        <p>Dijkstra · OSRM Real-Road · Multi-Waypoint</p>
+      </div>
+    </div>
+    <span class="badge">
+      <span class="badge-dot"></span>
+      DIJKSTRA + OSRM
+    </span>
+  </div>
+
+  <!-- ══════════════════════ MAIN ══════════════════════ -->
+  <div id="main">
+
+    <!-- ════════ SIDEBAR ════════ -->
+    <div id="sidebar">
+
+      <!-- ① Mode Transportasi -->
+      <div class="panel">
+        <div class="panel-title">Mode Transportasi</div>
+        <div class="transport-row">
+          <button class="btn-transport" id="t-driving" onclick="setTransport('driving')">
+            <span class="t-icon"><i data-lucide="car" class="lucide-icon"></i></span>
+            <span class="t-label">Kendaraan</span>
+          </button>
+          <button class="btn-transport" id="t-foot" onclick="setTransport('foot')">
+            <span class="t-icon"><i data-lucide="footprints" class="lucide-icon"></i></span>
+            <span class="t-label">Jalan Kaki</span>
+          </button>
+          <button class="btn-transport" id="t-bike" onclick="setTransport('bike')">
+            <span class="t-icon"><i data-lucide="bike" class="lucide-icon"></i></span>
+            <span class="t-label">Sepeda</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ② Titik Rute -->
+      <div class="panel">
+        <div class="panel-title">Titik Rute</div>
+
+        <!-- Click mode -->
+        <div class="click-mode-row">
+          <button class="btn-mode" id="btn-mode-start" onclick="setClickMode('start')"><i data-lucide="map-pin" class="lucide-icon"></i> Klik Asal</button>
+          <button class="btn-mode" id="btn-mode-end"   onclick="setClickMode('end')"><i data-lucide="target" class="lucide-icon"></i> Klik Tujuan</button>
+        </div>
+
+        <!-- Start -->
+        <div class="point-display" id="disp-start">
+          <div class="pt-label"><i data-lucide="circle-play" class="lucide-icon"></i> Titik Asal</div>
+          <div class="pt-name" id="disp-start-name" style="color:var(--text-muted)">Belum dipilih</div>
+        </div>
+
+        <!-- Waypoints -->
+        <div id="waypoint-list"></div>
+        <button id="btn-add-wp" class="btn-add-wp" onclick="startAddWaypoint()">＋ Tambah Singgahan</button>
+
+        <!-- End -->
+        <div class="point-display" id="disp-end">
+          <div class="pt-label"><i data-lucide="circle-dot" class="lucide-icon"></i> Titik Tujuan</div>
+          <div class="pt-name" id="disp-end-name" style="color:var(--text-muted)">Belum dipilih</div>
+        </div>
+
+        <!-- Divider -->
+        <div class="divider">atau pilih dari daftar</div>
+
+        <div class="panel-title">Titik Asal (Preset)</div>
+        <select id="sel-start"><option value="">— Pilih titik asal —</option></select>
+
+        <div class="panel-title">Titik Tujuan (Preset)</div>
+        <select id="sel-end"><option value="">— Pilih titik tujuan —</option></select>
+
+        <!-- CTA Buttons -->
+        <button id="btn-find"><i data-lucide="search" class="lucide-icon"></i> Cari Rute Terpendek</button>
+        <button id="btn-reset"><i data-lucide="rotate-ccw" class="lucide-icon"></i> Reset Semua</button>
+
+        <!-- Algo info -->
+        <div class="algo-box">
+          <strong style="color:var(--cyan)">Dijkstra</strong>
+          <span class="osrm-tag">+ OSRM</span><br>
+          <span style="color:var(--text-muted)">
+            Dijkstra mencari jalur terpendek di graf kampus.
+            OSRM mengambil geometri jalan nyata dari OSM.
+            Mendukung <strong style="color:var(--purple)">multi-singgah</strong> &amp; moda transportasi.
+          </span>
+        </div>
+      </div>
+
+      <!-- ③ Visualisasi Dijkstra -->
+      <div class="panel" id="anim-panel">
+        <div class="panel-title">
+          Visualisasi Dijkstra
+          <span class="anim-badge">DEMO AI</span>
+        </div>
+
+        <div id="anim-status" class="anim-status">
+          Pilih dua titik preset berbeda untuk memulai animasi
+        </div>
+
+        <div class="anim-btn-row">
+          <button id="btn-animate" class="btn-anim" onclick="runDijkstraAnimation()" disabled><i data-lucide="play" class="lucide-icon"></i> Mulai Animasi</button>
+          <button id="btn-stop-anim" class="btn-stop-anim" style="display:none" onclick="stopAnimation()"><i data-lucide="square" class="lucide-icon"></i> Stop</button>
+        </div>
+
+        <div class="speed-row">
+          <span class="speed-label">Kecepatan</span>
+          <input type="range" id="anim-speed" class="speed-slider" min="1" max="5" value="3">
+          <span id="speed-val" class="speed-val">Sedang</span>
+        </div>
+
+        <div class="anim-legend">
+          <div class="anim-leg-item"><div class="aleg-dot" style="background:var(--purple)"></div> Node aktif</div>
+          <div class="anim-leg-item"><div class="aleg-dot" style="background:var(--amber)"></div> Ditemukan</div>
+          <div class="anim-leg-item"><div class="aleg-dot" style="background:#475569"></div> Selesai</div>
+          <div class="anim-leg-item"><div class="aleg-dot" style="background:var(--green)"></div> Jalur optimal</div>
+        </div>
+      </div>
+
+      <!-- ④ Hasil Pencarian -->
+      <div id="result-panel">
+        <div class="panel-title">Hasil Pencarian</div>
+        <div id="result-box">
+          <span>Klik peta atau pilih dropdown,<br>lalu klik "Cari Rute Terpendek"</span>
+        </div>
+      </div>
+
+      <!-- ⑤ Riwayat -->
+      <div class="panel" id="history-panel">
+        <div class="panel-title"><i data-lucide="clock" class="lucide-icon"></i> Riwayat Pencarian</div>
+        <div id="history-list"></div>
+      </div>
+
+      <!-- ⑥ Legenda -->
+      <div id="legend">
+        <div class="panel-title">Legenda</div>
+        <div class="legend-grid">
+          <div class="legend-row"><div class="ld" style="background:var(--green)"></div> Titik Asal</div>
+          <div class="legend-row"><div class="ld" style="background:var(--red)"></div> Titik Tujuan</div>
+          <div class="legend-row"><div class="ld" style="background:var(--purple)"></div> Singgahan</div>
+          <div class="legend-row"><div class="ld" style="background:var(--cyan)"></div> Node Kampus</div>
+          <div class="legend-row" style="grid-column:span 2"><div class="le" style="background:var(--cyan);opacity:0.9"></div> Jalur OSRM</div>
+        </div>
+      </div>
+
+    </div><!-- /sidebar -->
+
+    <!-- ════════ MAP ════════ -->
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="map-hint"><i data-lucide="map-pin" class="lucide-icon"></i> Klik di peta untuk menentukan titik asal</div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script src="script.js"></script>
+<script>
+  // Initialize Lucide icons after DOM is ready
+  document.addEventListener('DOMContentLoaded', function() {
+    lucide.createIcons();
+  });
+</script>
+</body>
+</html>
